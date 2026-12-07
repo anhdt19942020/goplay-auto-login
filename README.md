@@ -170,6 +170,7 @@ docker-compose up -d
 | `ACCOUNT_LOCKED` | Tài khoản bị khóa |
 | `ACCOUNT_NOT_FOUND` | Tài khoản không tồn tại |
 | `ACCOUNT_NOT_REGISTERED` | Chưa đăng ký GoPlay |
+| `ACCOUNT_INFO_REQUIRED` | Tài khoản cần cập nhật thông tin trên GoPlay |
 | `LOGIN_TIMEOUT` | Đăng nhập quá thời gian |
 | `CAPTCHA_REQUIRED` | Turnstile captcha thất bại |
 | `PAYMENT_ERROR` | Thẻ bị GoPlay từ chối (thẻ sai, hết hạn...) |

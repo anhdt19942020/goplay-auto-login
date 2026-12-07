@@ -95,6 +95,7 @@ curl -X POST http://124.158.4.122:8000/go-play/topup \
 ## Error codes
 
 - `WRONG_PASSWORD` / `ACCOUNT_LOCKED` / `ACCOUNT_NOT_FOUND` — login failure, terminal
+- `ACCOUNT_INFO_REQUIRED` — GoPlay requires account profile update before entering store, terminal
 - `INVALID_CARD_INFO` — wrong card serial/code, terminal
 - `CAPTCHA_REQUIRED` — Turnstile captcha not auto-solved
 - `PAYMENT_ERROR` — card rejected by GoPlay (caller tries another card); never use for busy/unknown errors, those are `UNKNOWN_ERROR`
