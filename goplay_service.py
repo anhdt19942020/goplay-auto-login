@@ -3,6 +3,7 @@ import os
 import re
 import time
 import logging
+from urllib.parse import urlparse
 
 import httpx
 from DrissionPage import ChromiumOptions, ChromiumPage
@@ -344,24 +345,29 @@ class GoPlayService:
     # Login / Logout
     # ------------------------------------------------------------------
 
-    def _check_login_popup(self) -> GoPlayErrorCode | None:
-        """Check if GoPlay error popup is visible, return error code or None"""
+    def _read_visible_popup_text(self) -> str | None:
+        """Return text of #goplayPopupMsg if #goplayPopup is visible, else None."""
         try:
             popup = self.page.ele('#goplayPopup', timeout=0.2)
             if not popup:
                 return None
             style = popup.attr('style') or ''
-            if 'display: none' in style or 'display:none' in style:
+            if 'display: none' in style or 'display:none' in style or 'display' not in style:
                 return None
-            if 'display' not in style:
-                return None
-
             popup_msg = self.page.ele('#goplayPopupMsg', timeout=0.2)
-            if not popup_msg:
+            if not popup_msg or not popup_msg.text:
                 return None
-            text = popup_msg.text.strip() if popup_msg.text else ''
-            if not text:
-                return None
+            text = popup_msg.text.strip()
+            return text or None
+        except Exception:
+            return None
+
+    def _check_login_popup(self) -> GoPlayErrorCode | None:
+        """Check if GoPlay error popup is visible, return error code or None"""
+        text = self._read_visible_popup_text()
+        if not text:
+            return None
+        try:
             code = GoPlayErrorCode.from_popup_message(text)
             logger.warning(f"Popup error detected: '{text}' → {code.value}")
             ok_btn = self.page.ele('#goplayPopupOk', timeout=1)
@@ -552,18 +558,84 @@ class GoPlayService:
     # Shopping flow (Hybrid: browser for navigation + HTTP for topup)
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _is_on_game_page(url: str | None, game: GameCode) -> bool:
+        """Return True only when URL path itself is /cua-hang/<game>, not a ReturnUrl query param."""
+        if not url:
+            return False
+        path = urlparse(url).path.rstrip('/').lower()
+        return path == f'/cua-hang/{game.value}'.lower()
+
+    @staticmethod
+    def _classify_navigation_failure(
+        url: str | None,
+        popup_text: str | None,
+        game: GameCode,
+    ) -> tuple[GoPlayErrorCode, str] | None:
+        """Classify why browser is not on the expected game store page, or None if on it."""
+        if GoPlayService._is_on_game_page(url, game):
+            return None
+
+        raw_url = url or ''
+        path = urlparse(raw_url).path.rstrip('/').lower()
+        lower_url = raw_url.lower()
+
+        if path in ('/sso/login', '/sso/loginerror') or any(
+            marker in lower_url for marker in ('oauth/dang-nhap', 'signin', 'sso/loginerror')
+        ):
+            return GoPlayErrorCode.LOGIN_TIMEOUT, "SESSION_EXPIRED"
+
+        if popup_text:
+            return GoPlayErrorCode.from_popup_message(popup_text), popup_text
+
+        if '/users/tai-khoan/thong-tin' in path:
+            return GoPlayErrorCode.ACCOUNT_INFO_REQUIRED, GoPlayErrorCode.ACCOUNT_INFO_REQUIRED.message
+
+        return GoPlayErrorCode.UNKNOWN_ERROR, f"Không vào được trang nạp game ({path or 'unknown'})"
+
+    def _wait_store_page(self, game: GameCode, timeout: int = 10) -> str | None:
+        """Wait for store packages to render, or return early on an off-store blocking popup/redirect."""
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            current_url = self.page.url or ''
+            if self._is_on_game_page(current_url, game):
+                if self.page.wait.ele_displayed('css:.goPlay-package', timeout=0.3, raise_err=False):
+                    return None
+            else:
+                popup_text = self._read_visible_popup_text()
+                if popup_text:
+                    return popup_text
+                if '/users/tai-khoan/thong-tin' in urlparse(current_url).path.lower():
+                    return None
+            time.sleep(0.25)
+        return self._read_visible_popup_text()
+
     def _navigate_to_game(self, game: GameCode):
-        expected_path = f'/cua-hang/{game.value}'
         current_url = self.page.url or ''
-        if expected_path in current_url and 'oauth' not in current_url:
+        if (
+            self._is_on_game_page(current_url, game)
+            and self.page.ele('css:input[name="__RequestVerificationToken"]', timeout=0.2)
+        ):
             logger.info(f"Already on game page: {current_url} (skipping navigate)")
             return
+
         self.page.get(f'https://goplay.vn/cua-hang/{game.value}')
-        self.page.wait.ele_displayed('css:.goPlay-package', timeout=10)
-        if any(marker in self.page.url for marker in ('oauth/dang-nhap', 'signin', 'sso/LoginError')):
-            logger.warning("Session expired (redirected to login page), will re-login")
-            GoPlayService._current_account = None
-            raise GoPlayError(GoPlayErrorCode.LOGIN_TIMEOUT, "SESSION_EXPIRED")
+        popup_text = self._wait_store_page(game, timeout=10)
+        nav_error = self._classify_navigation_failure(self.page.url, popup_text, game)
+        if nav_error:
+            code, detail = nav_error
+            if detail == "SESSION_EXPIRED":
+                logger.warning("Session expired (redirected to login page), will re-login")
+                GoPlayService._current_account = None
+            elif code == GoPlayErrorCode.ACCOUNT_INFO_REQUIRED:
+                logger.warning(f"Account requires info update on GoPlay: {detail}")
+                if GoPlayService._current_account:
+                    self._clear_session(GoPlayService._current_account)
+                GoPlayService._current_account = None
+            else:
+                logger.warning(f"Navigation failed at {urlparse(self.page.url or '').path}: {detail}")
+            raise GoPlayError(code, detail)
+
         logger.info(f"Game page: {self.page.url}")
 
     def _extract_cookies_for_http(self) -> dict:

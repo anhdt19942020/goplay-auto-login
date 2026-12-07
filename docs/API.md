@@ -132,6 +132,7 @@ POST /go-play/topup
 | `WRONG_PASSWORD` | Sai mật khẩu | Nhập sai password đăng nhập |
 | `ACCOUNT_LOCKED` | Tài khoản bị khóa | Tài khoản bị ban hoặc lock |
 | `ACCOUNT_NOT_FOUND` | Tài khoản không tồn tại | Username không tồn tại trên GoPlay |
+| `ACCOUNT_INFO_REQUIRED` | Tài khoản cần cập nhật thông tin trên GoPlay | GoPlay chặn ở `/sso/LoginSuccess` hoặc trang cập nhật thông tin trước khi vào cửa hàng |
 | `LOGIN_TIMEOUT` | Đăng nhập quá thời gian chờ | Server GoPlay không phản hồi trong 15s |
 | `INVALID_GAME` | Mã game không hợp lệ | Gửi game code không nằm trong danh sách |
 | `INVALID_PACKAGE` | Gói nạp không hợp lệ | Gửi package key không nằm trong danh sách |

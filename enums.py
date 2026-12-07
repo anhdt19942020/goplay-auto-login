@@ -9,6 +9,7 @@ class GoPlayErrorCode(str, Enum):
     ACCOUNT_LOCKED = "ACCOUNT_LOCKED"
     ACCOUNT_NOT_FOUND = "ACCOUNT_NOT_FOUND"
     ACCOUNT_NOT_REGISTERED = "ACCOUNT_NOT_REGISTERED"
+    ACCOUNT_INFO_REQUIRED = "ACCOUNT_INFO_REQUIRED"
     LOGIN_TIMEOUT = "LOGIN_TIMEOUT"
 
     # Input validation
@@ -49,6 +50,7 @@ _ERROR_MESSAGES: dict[GoPlayErrorCode, str] = {
     GoPlayErrorCode.ACCOUNT_LOCKED: "Tài khoản bị khóa",
     GoPlayErrorCode.ACCOUNT_NOT_FOUND: "Tài khoản không tồn tại",
     GoPlayErrorCode.ACCOUNT_NOT_REGISTERED: "Tài khoản chưa đăng ký GoPlay",
+    GoPlayErrorCode.ACCOUNT_INFO_REQUIRED: "Tài khoản cần cập nhật thông tin trên GoPlay",
     GoPlayErrorCode.LOGIN_TIMEOUT: "Đăng nhập quá thời gian chờ",
     GoPlayErrorCode.INVALID_GAME: "Mã game không hợp lệ",
     GoPlayErrorCode.INVALID_PACKAGE: "Gói nạp không hợp lệ",
@@ -71,6 +73,7 @@ _POPUP_TEXT_MAP: dict[str, GoPlayErrorCode] = {
     "account not found": GoPlayErrorCode.ACCOUNT_NOT_FOUND,
     "không tìm thấy tài khoản": GoPlayErrorCode.ACCOUNT_NOT_FOUND,
     "chưa được đăng ký": GoPlayErrorCode.ACCOUNT_NOT_REGISTERED,
+    "cập nhật thông tin": GoPlayErrorCode.ACCOUNT_INFO_REQUIRED,
     "bạn chưa xác thực captcha": GoPlayErrorCode.CAPTCHA_REQUIRED,
     "captcha": GoPlayErrorCode.CAPTCHA_REQUIRED,
     # PAYMENT_ERROR means the card itself was rejected: the caller moves on to
